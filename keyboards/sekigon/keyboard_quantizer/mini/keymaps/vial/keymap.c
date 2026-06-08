@@ -110,6 +110,26 @@ static void push_deferred_key_record(uint16_t keycode, keyevent_t *event) {
     }
 }
 
+static void tap_jp_key(uint16_t keycode, bool shift) {
+    uint8_t mods = get_mods();
+    uint8_t weak_mods = get_weak_mods();
+
+    clear_mods();
+    clear_weak_mods();
+
+    if (shift) {
+        register_mods(MOD_BIT(KC_LSFT));
+    }
+
+    tap_code(keycode);
+
+    clear_mods();
+    clear_weak_mods();
+
+    set_mods(mods);
+    set_weak_mods(weak_mods);
+}
+
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     bool cont = process_record_mouse(keycode, record);
 
@@ -129,6 +149,63 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
         return false;
     }
 
+    // HHKB Lite2 JP on Windows 106/109 -> US-like symbols
+    if (record->event.pressed) {
+        bool shift = get_mods() & MOD_MASK_SHIFT;
+
+        switch (keycode) {
+            case KC_2:
+                if (shift) {
+                    tap_jp_key(KC_LBRC, false);  // Shift+2 -> @
+                    return false;
+                }
+                break;
+
+            case KC_6:
+                if (shift) {
+                    tap_jp_key(KC_EQL, false);   // Shift+6 -> ^
+                    return false;
+                }
+                break;
+
+            case KC_7:
+                if (shift) {
+                    tap_jp_key(KC_6, true);      // Shift+7 -> &
+                    return false;
+                }
+                break;
+
+            case KC_8:
+                if (shift) {
+                    tap_jp_key(KC_QUOT, true);   // Shift+8 -> *
+                    return false;
+                }
+                break;
+
+            case KC_9:
+                if (shift) {
+                    tap_jp_key(KC_8, true);      // Shift+9 -> (
+                    return false;
+                }
+                break;
+
+            case KC_0:
+                if (shift) {
+                    tap_jp_key(KC_9, true);      // Shift+0 -> )
+                    return false;
+                }
+                break;
+
+            case KC_SCLN:
+            case KC_QUOT:
+                if (shift) {
+                    tap_jp_key(KC_2, true);      // Shift+: -> "
+                } else {
+                    tap_jp_key(KC_7, true);      // : -> '
+                }
+                return false;
+        }
+    }
     if (record->event.pressed) {
         switch (keycode) {
             case QK_KB_0:
