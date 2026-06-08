@@ -197,6 +197,12 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
                 break;
 
             case KC_SCLN:
+                if (shift) {
+                    tap_jp_key(KC_QUOT, false);  // Shift+; -> :
+                    return false;
+                }
+                break;
+
             case KC_QUOT:
                 if (shift) {
                     tap_jp_key(KC_2, true);      // Shift+: -> "
@@ -204,8 +210,48 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
                     tap_jp_key(KC_7, true);      // : -> '
                 }
                 return false;
+
+            case KC_LBRC:
+                if (shift) {
+                    tap_jp_key(KC_RBRC, true);   // Shift+@ -> {
+                } else {
+                    tap_jp_key(KC_RBRC, false);  // @ -> [
+                }
+                return false;
+
+            case KC_RBRC:
+                if (shift) {
+                    tap_jp_key(KC_NUHS, true);   // Shift+[ -> }
+                } else {
+                    tap_jp_key(KC_NUHS, false);  // [ -> ]
+                }	
+                return false;
+
+            case KC_NUHS:
+                if (shift) {
+                    tap_jp_key(KC_INT3, true);   // Shift+] -> |
+                } else {
+                    tap_jp_key(KC_INT3, false);  // ] -> backslash
+                }
+                return false;
+
+            case KC_MINS:
+                if (shift) {
+                    tap_jp_key(KC_INT1, true);   // Shift+- -> _
+                    return false;
+                }
+                break;                           // - はそのまま
+
+            case KC_EQL:
+                if (shift) {
+                    tap_jp_key(KC_SCLN, true);   // Shift+^ -> +
+                } else {
+                    tap_jp_key(KC_MINS, true);   // ^ -> =
+                }
+                return false;
         }
     }
+
     if (record->event.pressed) {
         switch (keycode) {
             case QK_KB_0:
