@@ -249,6 +249,22 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
                     tap_jp_key(KC_MINS, true);   // ^ -> =
                 }
                 return false;
+
+            case KC_INT4:
+                if (shift) {
+                    tap_jp_key(KC_EQL, true);    // Shift+変換 -> ~
+                } else {
+                    tap_jp_key(KC_LBRC, true);   // 変換 -> `
+                }
+                return false;
+
+            case KC_INT5:
+                tap_code(KC_GRV);       // 無変換 -> 半角/全角
+                return false;
+
+            case KC_GRV:
+                tap_code(KC_LGUI);      // 半角/全角 -> Windowsキー
+                return false;
         }
     }
 
