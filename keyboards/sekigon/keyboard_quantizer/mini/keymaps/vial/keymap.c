@@ -149,6 +149,17 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
         return false;
     }
 
+    // 半角/全角 -> Windowsキー
+    // Win+E / Win+R などで使えるように、押下/離上の両方を処理する
+    if (keycode == KC_GRV) {
+        if (record->event.pressed) {
+            register_mods(MOD_BIT(KC_LGUI));
+        } else {
+            unregister_mods(MOD_BIT(KC_LGUI));
+        }
+        return false;
+    }
+
     // HHKB Lite2 JP on Windows 106/109 -> US-like symbols
     if (record->event.pressed) {
         bool shift = get_mods() & MOD_MASK_SHIFT;
@@ -258,12 +269,8 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
                 }
                 return false;
 
-            case KC_INT5:
-                tap_code(KC_GRV);       // 無変換 -> 半角/全角
-                return false;
-
-            case KC_GRV:
-                tap_code(KC_LGUI);      // 半角/全角 -> Windowsキー
+            case KC_INT5: // 無変換 -> 半角/全角
+                tap_code(KC_GRV);
                 return false;
         }
     }
