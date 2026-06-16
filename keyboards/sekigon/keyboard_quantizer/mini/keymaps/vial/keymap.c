@@ -26,6 +26,9 @@
 #include "cli.h"
 #include "os_key_override.h"
 
+#include <stdlib.h>
+#include "host.h" // マウスレポートの送信に必要な標準ヘッダー
+
 const uint16_t keymaps[][MATRIX_ROWS][MATRIX_COLS] = {{
     {0xe0, 0xe1, 0xe2, 0xe3, 0xe4, 0xe5, 0xe6, 0xe7},
     {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07},
@@ -130,8 +133,121 @@ static void tap_jp_key(uint16_t keycode, bool shift) {
     set_weak_mods(weak_mods);
 }
 
+extern bool mouse_send_flag;
+
+#define IDLE_TIMEOUT_MIN_MS  60000 // 最小の待ち時間(例：60秒)
+#define IDLE_TIMEOUT_MAX_MS 120000 // 最大の待ち時間(例：120秒)
+#define MOVE_INTERVAL_MS 8
+#define TOTAL_STEPS 500
+
+static bool     auto_mouse_enabled = true;  // F13で切り替わるフラグ
+static uint32_t last_activity_time = 0;
+static uint32_t last_move_time     = 0;
+static bool     is_moving          = false;
+static int      current_step       = 0;
+static int16_t  target_dx          = 0;
+static int16_t  target_dy          = 0;
+static float    last_bezier_x      = 0;
+static float    last_bezier_y      = 0;
+static uint32_t current_idle_timeout = IDLE_TIMEOUT_MIN_MS;
+
+// イージング関数
+float ease_out_cubic(float t, float d, float b, float c) {
+    t /= d;
+    t--;
+    return c * (t * t * t + 1) + b;
+}
+
+// アクティビティ記録
+void register_user_activity(void) {
+    last_activity_time = timer_read32();
+    if (is_moving) {
+        is_moving = false;
+    }
+    // キーを叩いてタイマーがリセットされた時も、次の待ち時間をランダムに再計算する
+    current_idle_timeout = IDLE_TIMEOUT_MIN_MS + (rand() % (IDLE_TIMEOUT_MAX_MS - IDLE_TIMEOUT_MIN_MS + 1));
+}
+
+// メインスキャンループ
+void matrix_scan_user(void) {
+    if (!auto_mouse_enabled) {
+        return;
+    }
+
+    uint32_t now = timer_read32();
+
+    if (last_activity_time == 0) {
+        last_activity_time = now;
+        // 初回の待ち時間をランダムで計算
+        current_idle_timeout = IDLE_TIMEOUT_MIN_MS + (rand() % (IDLE_TIMEOUT_MAX_MS - IDLE_TIMEOUT_MIN_MS + 1));
+        return;
+    }
+
+    if (!is_moving) {
+        if (timer_elapsed32(last_activity_time) >= current_idle_timeout) {
+            is_moving     = true;
+            current_step  = 0;
+            last_bezier_x = 0;
+            last_bezier_y = 0;
+            last_move_time = now;
+
+            target_dx = (rand() % 301) - 150;
+            target_dy = (rand() % 301) - 150;
+        }
+    }
+    else {
+        if (timer_elapsed32(last_move_time) >= MOVE_INTERVAL_MS) {
+            last_move_time = now;
+            current_step++;
+
+            if (current_step <= TOTAL_STEPS) {
+                float current_x = ease_out_cubic((float)current_step, (float)TOTAL_STEPS, 0, (float)target_dx);
+                float current_y = ease_out_cubic((float)current_step, (float)TOTAL_STEPS, 0, (float)target_dy);
+
+                int16_t step_dx = (int16_t)(current_x - last_bezier_x);
+                int16_t step_dy = (int16_t)(current_y - last_bezier_y);
+
+                last_bezier_x = current_x;
+                last_bezier_y = current_y;
+
+                step_dx += (rand() % 3) - 1;
+                step_dy += (rand() % 3) - 1;
+
+                // QMK標準のマウスレポート型とホスト送信関数を使用
+                report_mouse_t report = {0};
+                report.x = step_dx;
+                report.y = step_dy;
+                host_mouse_send(&report);
+            } else {
+                is_moving = false;
+                last_activity_time = now;
+
+                // 自動で動き終わった後も、次回の待ち時間をランダムに再計算
+                current_idle_timeout = IDLE_TIMEOUT_MIN_MS + (rand() % (IDLE_TIMEOUT_MAX_MS - IDLE_TIMEOUT_MIN_MS + 1));
+            }
+        }
+    }
+}
+
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     bool cont = process_record_mouse(keycode, record);
+
+    // --- 【追加】キーが押されたら自動マウス移動用のタイマーをリセット ---
+    if (record->event.pressed) {
+        register_user_activity();
+    }
+
+    if (record->event.pressed) {
+        switch (keycode) {
+            // --- F13キーでのON/OFFトグル処理 ---
+            case KC_F13:
+                auto_mouse_enabled = !auto_mouse_enabled; // 状態を反転
+                if (!auto_mouse_enabled && is_moving) {
+                    is_moving = false; // OFFになった瞬間に移動中なら即停止
+                }
+                return false; // OS側にはF14の入力を送信しない
+        }
+    }
 
     // To apply key overrides to keycodes combined shift modifier, separate to two actions
     if (keycode >= QK_MODS && keycode <= QK_MODS_MAX) {
@@ -235,7 +351,7 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
                     tap_jp_key(KC_NUHS, true);   // Shift+[ -> }
                 } else {
                     tap_jp_key(KC_NUHS, false);  // [ -> ]
-                }	
+                }
                 return false;
 
             case KC_NUHS:
@@ -321,7 +437,7 @@ void housekeeping_task_user(void) {
 #include "dynamic_keymap.h"
 #include "send_string.h"
 
-#ifdef VIA_ENABLE   
+#ifdef VIA_ENABLE
 #    include "via.h"
 #    define DYNAMIC_KEYMAP_EEPROM_START (VIA_EEPROM_CONFIG_END)
 #else
