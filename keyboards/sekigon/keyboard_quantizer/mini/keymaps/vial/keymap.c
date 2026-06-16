@@ -261,11 +261,11 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
                 }
                 return false;
 
-            case KC_INT4:
+            case KC_INT3:
                 if (shift) {
-                    tap_jp_key(KC_EQL, true);    // Shift+変換 -> ~
+                    tap_jp_key(KC_EQL, true);    // Shift+\ -> ~
                 } else {
-                    tap_jp_key(KC_LBRC, true);   // 変換 -> `
+                    tap_jp_key(KC_LBRC, true);   // \ -> `
                 }
                 return false;
 
