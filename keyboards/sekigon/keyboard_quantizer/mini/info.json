@@ -1,7 +1,7 @@
 {
-    "manufacturer": "sekigon-gonnoc",
-    "keyboard_name": "Keyboard Quantizer",
-    "maintainer": "sekigon-gonnoc",
+    "manufacturer": "yuichiro76's Workshop",
+    "keyboard_name": "JIS-ANSI QMK/Vial Adapter",
+    "maintainer": "yuichiro76",
     "bootloader": "rp2040",
     "diode_direction": "COL2ROW",
     "features": {
